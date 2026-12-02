@@ -15,6 +15,16 @@ export type TotalsBlock = {
   infirmiers: number
   sages_femmes: number
   dont_femmes: number
+  pharmaciens: number
+  techniciens_laboratoire: number
+  techniciens_imagerie: number
+  agents_sante_communautaire: number
+  chirurgiens_dentistes: number
+  kinesitherapeutes: number
+  autres_paramedicaux: number
+  administratifs: number
+  agents_entretien: number
+  autre_personnel: number
   structures_count: number
 }
 

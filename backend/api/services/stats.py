@@ -31,6 +31,16 @@ def aggregate_totals(qs):
         infirmiers=Coalesce(Sum("infirmiers"), 0),
         sages_femmes=Coalesce(Sum("sages_femmes"), 0),
         dont_femmes=Coalesce(Sum("dont_femmes"), 0),
+        pharmaciens=Coalesce(Sum("pharmaciens"), 0),
+        techniciens_laboratoire=Coalesce(Sum("techniciens_laboratoire"), 0),
+        techniciens_imagerie=Coalesce(Sum("techniciens_imagerie"), 0),
+        agents_sante_communautaire=Coalesce(Sum("agents_sante_communautaire"), 0),
+        chirurgiens_dentistes=Coalesce(Sum("chirurgiens_dentistes"), 0),
+        kinesitherapeutes=Coalesce(Sum("kinesitherapeutes"), 0),
+        autres_paramedicaux=Coalesce(Sum("autres_paramedicaux"), 0),
+        administratifs=Coalesce(Sum("administratifs"), 0),
+        agents_entretien=Coalesce(Sum("agents_entretien"), 0),
+        autre_personnel=Coalesce(Sum("autre_personnel"), 0),
         structures_count=Count("structure_id", distinct=True),
     )
 

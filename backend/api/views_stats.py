@@ -56,6 +56,16 @@ def serialize_totals(totals):
         "infirmiers": totals["infirmiers"],
         "sages_femmes": totals["sages_femmes"],
         "dont_femmes": totals["dont_femmes"],
+        "pharmaciens": totals["pharmaciens"],
+        "techniciens_laboratoire": totals["techniciens_laboratoire"],
+        "techniciens_imagerie": totals["techniciens_imagerie"],
+        "agents_sante_communautaire": totals["agents_sante_communautaire"],
+        "chirurgiens_dentistes": totals["chirurgiens_dentistes"],
+        "kinesitherapeutes": totals["kinesitherapeutes"],
+        "autres_paramedicaux": totals["autres_paramedicaux"],
+        "administratifs": totals["administratifs"],
+        "agents_entretien": totals["agents_entretien"],
+        "autre_personnel": totals["autre_personnel"],
         "structures_count": totals["structures_count"],
     }
 

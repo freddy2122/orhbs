@@ -1,17 +1,31 @@
 import { useEffect, useMemo, useState } from 'react'
-import { MapPin } from 'lucide-react'
+import { ChevronDown, MapPin } from 'lucide-react'
 import { EmptyState } from '../ui/EmptyState'
 import { Spinner } from '../ui/Spinner'
 import { SectionHeader } from '../ui/SectionHeader'
 import { MAP_REGIONS } from '../../constants/mapData'
 import { territoriesFromDepartementStats } from '../../lib/map-from-stats'
 import { fetchPublicDepartementStats } from '../../lib/public-api'
-import type { DepartementStatsRow } from '../../types/stats'
+import type { DepartementStatsRow, TotalsBlock } from '../../types/stats'
+
+const AUTRES_CORPS: { key: keyof TotalsBlock; label: string }[] = [
+  { key: 'pharmaciens', label: 'Pharmaciens' },
+  { key: 'techniciens_laboratoire', label: 'Techniciens de laboratoire' },
+  { key: 'techniciens_imagerie', label: 'Techniciens imagerie médicale' },
+  { key: 'agents_sante_communautaire', label: 'Agents de santé communautaire' },
+  { key: 'chirurgiens_dentistes', label: 'Chirurgiens-dentistes' },
+  { key: 'kinesitherapeutes', label: 'Kinésithérapeutes' },
+  { key: 'autres_paramedicaux', label: 'Autres paramédicaux' },
+  { key: 'administratifs', label: 'Personnel administratif' },
+  { key: 'agents_entretien', label: "Agents d'entretien" },
+  { key: 'autre_personnel', label: 'Autre personnel' },
+]
 
 export function GeographicMapSection() {
   const [rows, setRows] = useState<DepartementStatsRow[]>([])
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState('atlantique')
+  const [showAllCorps, setShowAllCorps] = useState(false)
 
   useEffect(() => {
     fetchPublicDepartementStats()
@@ -22,7 +36,12 @@ export function GeographicMapSection() {
 
   const territories = useMemo(() => territoriesFromDepartementStats(rows), [rows])
   const selected = territories.find((d) => d.id === selectedId) ?? territories[0]
+  const selectedRow = rows.find((r) => r.departement.code === selectedId) ?? rows[0]
   const hasData = rows.some((d) => d.totals.effectif_total > 0)
+
+  useEffect(() => {
+    setShowAllCorps(false)
+  }, [selectedId])
 
   return (
     <section className="bg-white py-14 sm:py-16 lg:py-20" id="carte">
@@ -104,14 +123,41 @@ export function GeographicMapSection() {
                       {(selected?.sectors.public.infirmiers ?? 0).toLocaleString('fr-FR')}
                     </dd>
                   </div>
-                  <div className="flex items-center justify-between">
+                  <div className={showAllCorps ? 'flex items-center justify-between border-b border-[#e8ecf0] pb-3' : 'flex items-center justify-between'}>
                     <dt className="text-sm text-dark-text/70">Sages-femmes</dt>
                     <dd className="text-lg font-semibold text-institutional-black">
                       {(selected?.sectors.public.sagesFemmes ?? 0).toLocaleString('fr-FR')}
                     </dd>
                   </div>
+
+                  {showAllCorps && (
+                    <div className="grid grid-cols-1 gap-x-6 gap-y-2.5 pt-1 sm:grid-cols-2">
+                      {AUTRES_CORPS.map(({ key, label }) => (
+                        <div key={key} className="flex items-center justify-between">
+                          <dt className="text-xs text-dark-text/60">{label}</dt>
+                          <dd className="text-sm font-semibold text-institutional-black">
+                            {(selectedRow?.totals[key] ?? 0).toLocaleString('fr-FR')}
+                          </dd>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </dl>
-                <p className="mt-5 text-xs text-dark-text/50">
+
+                <button
+                  type="button"
+                  onClick={() => setShowAllCorps((v) => !v)}
+                  className="mt-4 flex items-center gap-1.5 text-sm font-medium text-health-green hover:underline"
+                  aria-expanded={showAllCorps}
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${showAllCorps ? 'rotate-180' : ''}`}
+                    aria-hidden="true"
+                  />
+                  {showAllCorps ? 'Réduire' : `Voir tous les corps (+${AUTRES_CORPS.length})`}
+                </button>
+
+                <p className="mt-4 text-xs text-dark-text/50">
                   Données agrégées — aucune information nominative
                 </p>
               </div>
