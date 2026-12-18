@@ -38,6 +38,7 @@ export type CommuneStats = {
   sectors: StaffBySector
   zoneDifficile?: boolean
   motifDifficulte?: string
+  communes?: string[]
 }
 
 export type TrainingInstitution = {

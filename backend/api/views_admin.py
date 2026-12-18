@@ -8,6 +8,7 @@ from django.contrib.auth import get_user_model
 from django.db.models import Q
 
 from api.models import (
+    Commune,
     AgentQualification,
     AgentSante,
     AlerteEmail,
@@ -35,6 +36,7 @@ from api.services.account_security import (
     set_user_password,
 )
 from api.serializers import (
+    CommuneSerializer,
     AgentQualificationSerializer,
     AlerteEmailSerializer,
     AuditLogSerializer,
@@ -92,6 +94,15 @@ def _apply_user_profile(user, profile_data):
 
 
 
+def _verification_defaults(data):
+    defaults = {}
+    if "a_verifier" in data:
+        defaults["a_verifier"] = data.get("a_verifier") in (True, "true", "True", "1", 1, "on")
+        if not defaults["a_verifier"]:
+            defaults["note_verification"] = ""
+    return defaults
+
+
 def _difficulte_defaults(data, with_population=False):
     """Champs « zone difficile » (et population de zone) envoyés à la création.
 
@@ -117,11 +128,13 @@ class OrganizationManagementView(APIView):
     def get(self, request):
         departements = Departement.objects.order_by("nom")
         zones = ZoneSanitaire.objects.select_related("departement").order_by("nom")
-        structures = Structure.objects.select_related("departement", "zone_sanitaire").order_by("nom")
+        structures = Structure.objects.select_related("departement", "zone_sanitaire", "commune").order_by("nom")
+        communes = Commune.objects.prefetch_related("zones_sanitaires").order_by("nom")
         return Response(
             {
                 "departements": DepartementSerializer(departements, many=True).data,
                 "zones": ZoneSanitaireSerializer(zones, many=True).data,
+                "communes": CommuneSerializer(communes, many=True).data,
                 "structures": StructureSerializer(structures, many=True).data,
             }
         )
@@ -178,7 +191,9 @@ class OrganizationManagementView(APIView):
                 return Response({"detail": "Département introuvable."}, status=404)
             zone_id = request.data.get("zone_sanitaire_id") or None
             zone = ZoneSanitaire.objects.filter(pk=zone_id).first() if zone_id else None
-            error = Structure.hierarchy_error(type_structure, departement, zone)
+            commune_id = request.data.get("commune_id") or None
+            commune = Commune.objects.filter(pk=commune_id).first() if commune_id else None
+            error = Structure.hierarchy_error(type_structure, departement, zone, commune)
             if error:
                 return Response({"detail": error}, status=400)
             structure, created = Structure.objects.update_or_create(
@@ -190,6 +205,8 @@ class OrganizationManagementView(APIView):
                     "zone_sanitaire": zone,
                     "actif": request.data.get("actif", True),
                     **_difficulte_defaults(request.data),
+                    **({"commune": commune} if "commune_id" in request.data else {}),
+                    **_verification_defaults(request.data),
                 },
             )
             self._log_org(request, "CREATE" if created else "UPDATE", "structure", structure)

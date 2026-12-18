@@ -52,6 +52,8 @@ export type ZoneRef = {
   population?: number
   zone_difficile?: boolean
   motif_difficulte?: string
+  /** Communes couvertes (stats de zones uniquement) */
+  communes?: string[]
 }
 
 export type NationalStats = {

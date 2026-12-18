@@ -344,7 +344,7 @@ class ReportGenerator:
             agents.values("specialite").annotate(effectif=Count("id")).order_by("-effectif")[:20]
         )
         zones_sans = []
-        total_zones = ZoneSanitaire.objects.count()
+        total_zones = ZoneSanitaire.objects.filter(actif=True).count()
         for spec in specialites_cles:
             keyword = spec.split()[0]
             couvertes = (

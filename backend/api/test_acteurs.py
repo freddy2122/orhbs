@@ -101,7 +101,13 @@ class ActeursEndpointsTests(TestCase):
         self.assertEqual(response.json()["specialisations"][0]["specialite"], "Pédiatrie")
 
     def test_referentiel_counts_when_seeded(self):
-        from api.referentiel_benin import DEPARTEMENTS, STRUCTURES_NATIONALES, ZONES_SANITAIRES, structures_operationnelles
+        from api.referentiel_benin import (
+            DEPARTEMENTS,
+            STRUCTURES_NATIONALES,
+            ZONES_OFFICIELLES,
+            ZONES_SANITAIRES,
+            structures_operationnelles,
+        )
 
         self.assertEqual(len(DEPARTEMENTS), 12)
         self.assertEqual({code for code, _, _ in DEPARTEMENTS}, {
@@ -116,8 +122,14 @@ class ActeursEndpointsTests(TestCase):
         self.assertEqual(len({dept for _, _, dept in ZONES_SANITAIRES}), 12)
         self.assertEqual(len(STRUCTURES_NATIONALES), 6)
         operationnelles = structures_operationnelles()
-        self.assertEqual(len(operationnelles), 34 + 12)
-        self.assertEqual(len({row[0] for row in operationnelles} | {row[0] for row in STRUCTURES_NATIONALES}), 52)
+        # 1 hôpital de zone par zone dont l'hôpital est référencé (29 sur 34 : Klouékanmè,
+        # Avrankou et 3 zones de Cotonou sont saisies par l'administrateur) + 1 DDS par département.
+        hz_connus = sum(1 for *_, hz in ZONES_OFFICIELLES if hz)
+        self.assertEqual(hz_connus, 29)
+        self.assertEqual(len(operationnelles), hz_connus + 12)
+        self.assertEqual(
+            len({row[0] for row in operationnelles} | {row[0] for row in STRUCTURES_NATIONALES}), hz_connus + 12 + 6
+        )
 
     def test_interoperabilite(self):
         response = self.client.get(reverse("acteurs-interoperabilite"))

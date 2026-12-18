@@ -52,6 +52,26 @@ class ZoneSanitaire(models.Model):
         return f"{self.nom} ({self.departement.nom})"
 
 
+class Commune(models.Model):
+    """Commune (77 au Bénin). Une zone sanitaire regroupe 1 à 4 communes ;
+    seule Cotonou est partagée entre plusieurs zones, d'où le lien multiple."""
+
+    code = models.SlugField(max_length=50, unique=True)
+    nom = models.CharField(max_length=100)
+    departement = models.ForeignKey(Departement, on_delete=models.PROTECT, related_name="communes")
+    zones_sanitaires = models.ManyToManyField(ZoneSanitaire, related_name="communes", blank=True)
+    population = models.PositiveIntegerField(default=0, help_text="0 = non renseignée.")
+    actif = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["departement__nom", "nom"]
+        verbose_name = "Commune"
+        verbose_name_plural = "Communes"
+
+    def __str__(self) -> str:
+        return self.nom
+
+
 class Structure(models.Model):
     class TypeStructure(models.TextChoices):
         # Niveau central : hôpitaux nationaux de référence (CNHU-HKM, CHU-MEL…)
@@ -133,11 +153,23 @@ class Structure(models.Model):
         null=True,
         blank=True,
     )
+    commune = models.ForeignKey(
+        Commune,
+        on_delete=models.PROTECT,
+        related_name="structures",
+        null=True,
+        blank=True,
+    )
     zone_difficile = models.BooleanField(
         default=False,
         help_text="Structure isolée / difficile d'accès, même si sa zone ne l'est pas.",
     )
     motif_difficulte = models.CharField(max_length=255, blank=True)
+    a_verifier = models.BooleanField(
+        default=False,
+        help_text="Rattachement à confirmer par l'administration (ex. après la refonte des zones).",
+    )
+    note_verification = models.CharField(max_length=255, blank=True)
     actif = models.BooleanField(default=True)
 
     class Meta:
@@ -149,7 +181,7 @@ class Structure(models.Model):
         return self.nom
 
     @classmethod
-    def hierarchy_error(cls, type_structure, departement, zone_sanitaire):
+    def hierarchy_error(cls, type_structure, departement, zone_sanitaire, commune=None):
         """Cohérence avec la pyramide sanitaire ; renvoie un message d'erreur ou None."""
         if type_structure not in cls.TypeStructure.values:
             return "Type de structure inconnu."
@@ -162,10 +194,17 @@ class Structure(models.Model):
             # Le privé et le confessionnel sont implantés dans une zone sanitaire et
             # comptent dans sa couverture RH : sans rattachement ils disparaissent des stats par zone.
             return "Une structure privée ou confessionnelle doit être rattachée à une zone sanitaire."
+        if commune is not None:
+            if departement and commune.departement_id != departement.id:
+                return "La commune doit appartenir au même département que la structure."
+            if zone_sanitaire and not commune.zones_sanitaires.filter(pk=zone_sanitaire.pk).exists():
+                return "La commune ne fait pas partie de la zone sanitaire choisie."
         return None
 
     def clean(self):
-        error = self.hierarchy_error(self.type_structure, self.departement, self.zone_sanitaire)
+        error = self.hierarchy_error(
+            self.type_structure, self.departement, self.zone_sanitaire, self.commune
+        )
         if error:
             raise ValidationError(error)
 

@@ -20,6 +20,17 @@ export type ZoneRow = {
   departement?: DepartmentRow | null
 }
 
+export type CommuneRow = {
+  id: number
+  code: string
+  nom: string
+  departement_id: number
+  /** Une commune appartient à une zone, sauf Cotonou (4 zones) */
+  zones_sanitaires: number[]
+  population: number
+  actif: boolean
+}
+
 export type StructureNiveau = 'central' | 'intermediaire' | 'peripherique' | 'prive'
 
 export type StructureRow = {
@@ -37,12 +48,16 @@ export type StructureRow = {
   actif: boolean
   departement?: DepartmentRow | null
   zone_sanitaire?: ZoneRow | null
+  commune?: { id: number; code: string; nom: string } | null
+  a_verifier?: boolean
+  note_verification?: string
 }
 
 export type OrganizationData = {
   departements: DepartmentRow[]
   zones: ZoneRow[]
   structures: StructureRow[]
+  communes?: CommuneRow[]
 }
 
 export type OrgKind = 'departement' | 'zone' | 'structure'
@@ -54,6 +69,8 @@ export type OrgPayload = {
   population?: number
   departement_id?: number | null
   zone_sanitaire_id?: number | null
+  commune_id?: number | null
+  a_verifier?: boolean
   type_structure?: string
   zone_difficile?: boolean
   motif_difficulte?: string

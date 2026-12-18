@@ -106,5 +106,6 @@ export function zonesToCommunes(zones: ZoneStatsRow[]): CommuneStats[] {
     sectors: sectorsFrom(z.secteurs, z.totals),
     zoneDifficile: z.zone.zone_difficile ?? false,
     motifDifficulte: z.zone.motif_difficulte ?? '',
+    communes: z.zone.communes ?? [],
   }))
 }

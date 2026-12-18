@@ -20,6 +20,7 @@ from .models import (
     Structure,
     UserProfile,
     ZoneSanitaire,
+    Commune,
 )
 
 
@@ -39,6 +40,7 @@ admin.site.unregister(User)
 admin.site.register(User, UserAdmin)
 admin.site.register(Departement)
 admin.site.register(ZoneSanitaire)
+admin.site.register(Commune)
 admin.site.register(Structure)
 admin.site.register(UserProfile)
 admin.site.register(CampagneCollecte)

@@ -55,6 +55,7 @@ type TooltipData = {
   isDesert: boolean
   zoneDifficile: boolean
   motifDifficulte: string
+  communes: string[]
 }
 
 function buildTooltip(
@@ -83,6 +84,7 @@ function buildTooltip(
     isDesert: isMedicalDesert(territory.sectors, sector, territory.population),
     zoneDifficile: isZone && Boolean((territory as CommuneStats).zoneDifficile),
     motifDifficulte: isZone ? ((territory as CommuneStats).motifDifficulte ?? '') : '',
+    communes: isZone ? ((territory as CommuneStats).communes ?? []) : [],
   }
 }
 
@@ -460,6 +462,11 @@ export function ChoroplethMap({
                     {tooltip.level}
                   </p>
                   <h3 className="text-xl font-semibold text-institutional-black">{tooltip.name}</h3>
+                  {tooltip.communes.length > 0 && (
+                    <p className="mt-1 text-xs text-dark-text/60">
+                      {tooltip.communes.length > 1 ? 'Communes' : 'Commune'} : {tooltip.communes.join(', ')}
+                    </p>
+                  )}
                 </div>
               </div>
               <dl className="space-y-3 text-sm">

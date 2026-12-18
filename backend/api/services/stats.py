@@ -176,7 +176,11 @@ def zone_stats(
 ) -> list:
     campagne = campagne or get_active_campagne()
     official = official_declarations(campagne)
-    zones = ZoneSanitaire.objects.filter(actif=True).select_related("departement")
+    zones = (
+        ZoneSanitaire.objects.filter(actif=True)
+        .select_related("departement")
+        .prefetch_related("communes")
+    )
     if departement_code:
         zones = zones.filter(departement__code=departement_code)
 

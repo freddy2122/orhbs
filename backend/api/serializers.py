@@ -17,6 +17,7 @@ from .models import (
     Publication,
     RapportGenere,
     CampagneCollecte,
+    Commune,
     DeclarationRHS,
     Departement,
     ImportFichier,
@@ -58,6 +59,21 @@ class ZoneSanitaireSerializer(serializers.ModelSerializer):
         )
 
 
+class CommuneSerializer(serializers.ModelSerializer):
+    departement_id = serializers.IntegerField(read_only=True)
+    zones_sanitaires = serializers.PrimaryKeyRelatedField(many=True, read_only=True)
+
+    class Meta:
+        model = Commune
+        fields = ("id", "code", "nom", "departement_id", "zones_sanitaires", "population", "actif")
+
+
+class CommuneRefSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Commune
+        fields = ("id", "code", "nom")
+
+
 class StructureSerializer(serializers.ModelSerializer):
     departement = DepartementSerializer(read_only=True)
     zone_sanitaire = ZoneSanitaireSerializer(read_only=True)
@@ -81,19 +97,31 @@ class StructureSerializer(serializers.ModelSerializer):
         allow_null=True,
         write_only=True,
     )
+    commune = CommuneRefSerializer(read_only=True)
+    commune_id = serializers.PrimaryKeyRelatedField(
+        source="commune",
+        queryset=Commune.objects.all(),
+        required=False,
+        allow_null=True,
+        write_only=True,
+    )
 
     def get_niveau_label(self, obj):
         return Structure.Niveau(obj.niveau).label
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
-        if self.instance is not None and not {"type_structure", "departement", "zone_sanitaire"} & attrs.keys():
+        if attrs.get("a_verifier") is False:
+            # Rattachement confirmé : la note de vérification n'a plus lieu d'être.
+            attrs["note_verification"] = ""
+        if self.instance is not None and not {"type_structure", "departement", "zone_sanitaire", "commune"} & attrs.keys():
             return attrs
         instance = self.instance
         error = Structure.hierarchy_error(
             attrs.get("type_structure", getattr(instance, "type_structure", Structure.TypeStructure.CS)),
             attrs.get("departement", getattr(instance, "departement", None)),
             attrs["zone_sanitaire"] if "zone_sanitaire" in attrs else getattr(instance, "zone_sanitaire", None),
+            attrs["commune"] if "commune" in attrs else getattr(instance, "commune", None),
         )
         if error:
             raise serializers.ValidationError(error)
@@ -113,9 +141,13 @@ class StructureSerializer(serializers.ModelSerializer):
             "departement_id",
             "zone_sanitaire",
             "zone_sanitaire_id",
+            "commune",
+            "commune_id",
             "zone_difficile",
             "motif_difficulte",
             "en_zone_difficile",
+            "a_verifier",
+            "note_verification",
             "actif",
         )
 

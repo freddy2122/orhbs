@@ -66,6 +66,7 @@ export function OrganizationPanel() {
     departements: [],
     zones: [],
     structures: [],
+    communes: [],
   })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -85,6 +86,9 @@ export function OrganizationPanel() {
     type_structure: 'CS',
     zone_difficile: false,
     motif_difficulte: '',
+    commune_id: '',
+    a_verifier: false,
+    note_verification: '',
   })
   const [confirm, setConfirm] = useState<{ kind: OrgKind; id: number; action: 'delete' | 'deactivate' } | null>(null)
 
@@ -115,6 +119,9 @@ export function OrganizationPanel() {
       type_structure: 'CS',
       zone_difficile: false,
       motif_difficulte: '',
+      commune_id: '',
+      a_verifier: false,
+      note_verification: '',
     })
     setEditingId(null)
     setEditingKind(null)
@@ -147,7 +154,9 @@ export function OrganizationPanel() {
           ? {
               departement_id: Number(form.departement_id),
               zone_sanitaire_id: form.zone_sanitaire_id ? Number(form.zone_sanitaire_id) : null,
+              commune_id: form.commune_id ? Number(form.commune_id) : null,
               type_structure: form.type_structure,
+              ...(editingId !== null ? { a_verifier: form.a_verifier } : {}),
             }
           : {}),
       }
@@ -180,8 +189,18 @@ export function OrganizationPanel() {
       type_structure: 'type_structure' in item ? item.type_structure : 'CS',
       zone_difficile: 'zone_difficile' in item ? Boolean(item.zone_difficile) : false,
       motif_difficulte: 'motif_difficulte' in item ? (item.motif_difficulte ?? '') : '',
+      commune_id: 'commune' in item && item.commune ? String(item.commune.id) : '',
+      a_verifier: 'a_verifier' in item ? Boolean(item.a_verifier) : false,
+      note_verification: 'note_verification' in item ? (item.note_verification ?? '') : '',
     })
   }
+
+  const communesDeLaZone = (organization.communes ?? []).filter(
+    (commune) => form.zone_sanitaire_id !== '' && commune.zones_sanitaires.includes(Number(form.zone_sanitaire_id)),
+  )
+  const communesParZone = (zoneId: number) =>
+    (organization.communes ?? []).filter((commune) => commune.zones_sanitaires.includes(zoneId))
+  const structuresAVerifier = organization.structures.filter((st) => isActive(st) && st.a_verifier)
 
   const performConfirm = async () => {
     if (!confirm) return
@@ -248,6 +267,15 @@ export function OrganizationPanel() {
           {structure.nom} <span className="text-xs text-dark-text/50">({structure.code})</span>
         </span>
         <span className="flex items-center gap-2">
+          {structure.a_verifier && (
+            <span
+              className="rounded bg-amber-200 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+              title={structure.note_verification || 'Rattachement à vérifier'}
+            >
+              À vérifier
+            </span>
+          )}
+          {structure.commune && <span className="text-[11px] text-dark-text/50">{structure.commune.nom}</span>}
           {structure.en_zone_difficile && (
             <span
               className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800"
@@ -338,10 +366,36 @@ export function OrganizationPanel() {
         </div>
       )}
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {structuresAVerifier.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">
+          <p className="font-semibold">
+            {structuresAVerifier.length} structure(s) dont le rattachement est à vérifier
+          </p>
+          <p className="mt-1 text-amber-900/80">
+            Suite à l’alignement sur les 34 zones officielles du Ministère. Ouvrez chaque structure marquée
+            « À vérifier », corrigez la zone si besoin, puis décochez la case.
+          </p>
+          <ul className="mt-2 flex flex-wrap gap-2">
+            {structuresAVerifier.map((st) => (
+              <li key={st.id}>
+                <button
+                  type="button"
+                  onClick={() => handleEdit('structure', st)}
+                  className="rounded border border-amber-300 bg-white px-2 py-1 text-xs hover:bg-amber-100"
+                >
+                  {st.nom}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="grid gap-4 md:grid-cols-4">
         {[
           { label: 'Départements actifs', value: organization.departements.filter(isActive).length },
           { label: 'Zones sanitaires actives', value: organization.zones.filter(isActive).length },
+          { label: 'Communes', value: (organization.communes ?? []).filter(isActive).length },
           { label: 'Structures actives', value: organization.structures.filter(isActive).length },
         ].map((item) => (
           <div key={item.label} className="rounded-xl border border-[#e8ecf0] bg-white p-4 shadow-sm">
@@ -453,7 +507,7 @@ export function OrganizationPanel() {
                 Zone sanitaire
                 <select
                   value={form.zone_sanitaire_id}
-                  onChange={(event) => setForm((current) => ({ ...current, zone_sanitaire_id: event.target.value }))}
+                  onChange={(event) => setForm((current) => ({ ...current, zone_sanitaire_id: event.target.value, commune_id: '' }))}
                   className="rounded-lg border border-[#dde3ea] bg-white px-3 py-2 outline-none focus:border-health-green/40 focus:ring-2 focus:ring-health-green/15"
                 >
                   <option value="">
@@ -468,7 +522,39 @@ export function OrganizationPanel() {
                     ))}
                 </select>
               </label>
+
+              <label className="grid gap-1 text-sm font-medium text-dark-text">
+                Commune
+                <select
+                  value={form.commune_id}
+                  onChange={(event) => setForm((current) => ({ ...current, commune_id: event.target.value }))}
+                  className="rounded-lg border border-[#dde3ea] bg-white px-3 py-2 outline-none focus:border-health-green/40 focus:ring-2 focus:ring-health-green/15"
+                  disabled={!form.zone_sanitaire_id}
+                >
+                  <option value="">{form.zone_sanitaire_id ? 'Non précisée' : 'Choisir d’abord la zone'}</option>
+                  {communesDeLaZone.map((commune) => (
+                    <option key={commune.id} value={String(commune.id)}>
+                      {commune.nom}
+                    </option>
+                  ))}
+                </select>
+              </label>
             </>
+          )}
+
+          {form.kind === 'structure' && editingId !== null && (form.a_verifier || form.note_verification) && (
+            <div className="grid gap-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm md:col-span-2">
+              {form.note_verification && <p className="text-amber-900">{form.note_verification}</p>}
+              <label className="flex items-center gap-2 font-medium text-dark-text">
+                <input
+                  type="checkbox"
+                  checked={form.a_verifier}
+                  onChange={(event) => setForm((current) => ({ ...current, a_verifier: event.target.checked }))}
+                  className="h-4 w-4"
+                />
+                Rattachement encore à vérifier (décocher une fois la zone confirmée)
+              </label>
+            </div>
           )}
 
           {form.kind !== 'departement' && (
@@ -600,6 +686,11 @@ export function OrganizationPanel() {
                           </span>
                         </summary>
                         <div className="space-y-3 px-3 py-3">
+                          {communesParZone(zoneNode.zone.id).length > 0 && (
+                            <p className="text-xs text-dark-text/60">
+                              {communesParZone(zoneNode.zone.id).length > 1 ? 'Communes' : 'Commune'} : {communesParZone(zoneNode.zone.id).map((c) => c.nom).join(', ')}
+                            </p>
+                          )}
                           {renderActions('zone', zoneNode.zone)}
                           {zoneNode.groups.length === 0 && (
                             <p className="text-xs text-dark-text/50">Aucune structure enregistrée dans cette zone.</p>

@@ -4,6 +4,7 @@ from django.core.management.base import BaseCommand
 from api.models import (
     AgentSante,
     CampagneCollecte,
+    Commune,
     Departement,
     Structure,
     UserProfile,
@@ -13,6 +14,7 @@ from api.referentiel_benin import (
     DEPARTEMENTS,
     STRUCTURES_NATIONALES,
     ZONES_SANITAIRES,
+    communes_officielles,
     structures_operationnelles,
 )
 
@@ -50,6 +52,13 @@ class Command(BaseCommand):
             zone_map[code] = zone
 
         deactivated_zones = ZoneSanitaire.objects.exclude(code__in=official_zone_codes).update(actif=False)
+
+        for code, nom, dept_code, zone_codes in communes_officielles():
+            commune, _ = Commune.objects.update_or_create(
+                code=code,
+                defaults={"nom": nom, "departement": dept_map[dept_code], "actif": True},
+            )
+            commune.zones_sanitaires.set([zone_map[z] for z in zone_codes])
 
         official_struct_codes = set()
         struct_map = {}
@@ -103,6 +112,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Référentiel territorial chargé."))
         self.stdout.write(f"  Départements : {Departement.objects.filter(actif=True).count()}")
         self.stdout.write(f"  Zones sanitaires : {ZoneSanitaire.objects.filter(actif=True).count()}")
+        self.stdout.write(f"  Communes : {Commune.objects.filter(actif=True).count()}")
         self.stdout.write(f"  Structures actives : {Structure.objects.filter(actif=True).count()}")
         if deactivated_zones:
             self.stdout.write(f"  Anciennes zones désactivées : {deactivated_zones}")

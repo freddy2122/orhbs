@@ -98,8 +98,9 @@ def serialize_departement_row(row):
 
 
 def serialize_zone_row(row):
+    zone = row["zone"]
     return {
-        "zone": serialize_zone_ref(row["zone"]),
+        "zone": {**serialize_zone_ref(zone), "communes": [c.nom for c in zone.communes.all()]},
         "departement": {"code": row["departement"].code, "nom": row["departement"].nom},
         "totals": serialize_totals(row["totals"]),
         "secteurs": row["secteurs"],
