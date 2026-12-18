@@ -135,3 +135,39 @@ class ZonesDifficilesEtCarteTests(TestCase):
         self.zone_facile.refresh_from_db()
         self.assertTrue(self.zone_facile.zone_difficile)
         self.assertEqual(self.zone_facile.population, 250_000)
+
+
+class PyramideSanitaireTests(TestCase):
+    def setUp(self):
+        self.dep = Departement.objects.create(code="littoral", nom="Littoral", population=700_000)
+        self.zone = ZoneSanitaire.objects.create(code="zs-cot", nom="ZS Cotonou", departement=self.dep)
+
+    def test_chu_mel_au_niveau_central(self):
+        from api.referentiel_benin import STRUCTURES_NATIONALES
+
+        chu_mel = next(row for row in STRUCTURES_NATIONALES if row[0] == "chu-mel")
+        self.assertEqual(Structure.NIVEAU_PAR_TYPE[chu_mel[2]], Structure.Niveau.CENTRAL)
+
+    def test_prive_et_confessionnel_exigent_une_zone(self):
+        for type_structure in (Structure.TypeStructure.PRIVE, Structure.TypeStructure.CONFESSIONNEL):
+            self.assertIsNotNone(Structure.hierarchy_error(type_structure, self.dep, None))
+            self.assertIsNone(Structure.hierarchy_error(type_structure, self.dep, self.zone))
+        # Le niveau central et intermédiaire restent rattachés au seul département.
+        self.assertIsNone(Structure.hierarchy_error(Structure.TypeStructure.CNHU, self.dep, None))
+        self.assertIsNone(Structure.hierarchy_error(Structure.TypeStructure.DIRECTION, self.dep, None))
+
+    def test_admin_refuse_une_clinique_sans_zone(self):
+        admin = User.objects.create_user(username="adm2", password="pwd12345")
+        UserProfile.objects.create(user=admin, role=UserProfile.Role.ADMIN, scope=UserProfile.Scope.NATIONAL)
+        self.client.post(
+            reverse("auth-login"),
+            data={"username": "adm2", "password": "pwd12345"},
+            content_type="application/json",
+        )
+        payload = {"kind": "structure", "code": "clin-x", "nom": "Clinique X", "type_structure": "PRIVE",
+                   "departement_id": self.dep.pk}
+        resp = self.client.post(reverse("admin-organization"), data=payload, content_type="application/json")
+        self.assertEqual(resp.status_code, 400)
+        payload["zone_sanitaire_id"] = self.zone.pk
+        resp = self.client.post(reverse("admin-organization"), data=payload, content_type="application/json")
+        self.assertEqual(resp.status_code, 201, resp.content)

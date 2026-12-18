@@ -54,8 +54,8 @@ class ZoneSanitaire(models.Model):
 
 class Structure(models.Model):
     class TypeStructure(models.TextChoices):
-        # Niveau central
-        CNHU = "CNHU", "Centre national hospitalier universitaire"
+        # Niveau central : hôpitaux nationaux de référence (CNHU-HKM, CHU-MEL…)
+        CNHU = "CNHU", "Hôpital national de référence (CNHU, CHU-MEL)"
         # Niveau intermédiaire (département)
         DIRECTION = "DIRECTION", "Direction départementale de la santé (DDS)"
         CHU = "CHU", "Centre hospitalier universitaire départemental (CHUD)"
@@ -158,6 +158,10 @@ class Structure(models.Model):
         niveau = cls.NIVEAU_PAR_TYPE.get(type_structure)
         if niveau == cls.Niveau.PERIPHERIQUE and not zone_sanitaire:
             return "Une structure du niveau périphérique doit être rattachée à une zone sanitaire."
+        if niveau == cls.Niveau.PRIVE and not zone_sanitaire:
+            # Le privé et le confessionnel sont implantés dans une zone sanitaire et
+            # comptent dans sa couverture RH : sans rattachement ils disparaissent des stats par zone.
+            return "Une structure privée ou confessionnelle doit être rattachée à une zone sanitaire."
         return None
 
     def clean(self):

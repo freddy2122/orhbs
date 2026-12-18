@@ -19,7 +19,7 @@ const PYRAMIDE: { niveau: StructureNiveau; label: string; types: { value: string
   {
     niveau: 'central',
     label: 'Niveau central',
-    types: [{ value: 'CNHU', label: 'Centre national hospitalier universitaire (CNHU)' }],
+    types: [{ value: 'CNHU', label: 'Hôpital national de référence (CNHU, CHU-MEL)' }],
   },
   {
     niveau: 'intermediaire',
@@ -457,7 +457,7 @@ export function OrganizationPanel() {
                   className="rounded-lg border border-[#dde3ea] bg-white px-3 py-2 outline-none focus:border-health-green/40 focus:ring-2 focus:ring-health-green/15"
                 >
                   <option value="">
-                    {NIVEAU_PAR_TYPE[form.type_structure] === 'peripherique' ? 'Sélectionner (obligatoire)' : 'Aucune (rattachée au département)'}
+                    {['peripherique', 'prive'].includes(NIVEAU_PAR_TYPE[form.type_structure]) ? 'Sélectionner (obligatoire)' : 'Aucune (rattachée au département)'}
                   </option>
                   {organization.zones
                     .filter((zone) => isActive(zone) && (!form.departement_id || String(zone.departement?.id ?? '') === form.departement_id))

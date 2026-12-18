@@ -58,7 +58,8 @@ ZONES_SANITAIRES = [
 
 STRUCTURES_NATIONALES = [
     ("cnhu-hkm", "CNHU Hubert Koutoukou Maga", Structure.TypeStructure.CNHU, "littoral", "zs-cotonou"),
-    ("chu-mel", "CHU-MEL Cotonou", Structure.TypeStructure.CHU, "littoral", "zs-cotonou"),
+    # CHU de la Mère et de l'Enfant Lagune : hôpital national de référence (niveau central)
+    ("chu-mel", "CHU-MEL Cotonou", Structure.TypeStructure.CNHU, "littoral", "zs-cotonou"),
     ("chu-parakou", "CHUD Borgou-Alibori", Structure.TypeStructure.CHU, "borgou", "zs-parakou"),
     ("chu-porto-novo", "CHUD Ouémé-Plateau", Structure.TypeStructure.CHU, "oueme", "zs-porto-novo"),
     ("chu-natitingou", "CHUD Atacora-Donga", Structure.TypeStructure.CHU, "atacora", "zs-natitingou"),

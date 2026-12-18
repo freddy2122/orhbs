@@ -5,7 +5,7 @@ from api.models import Departement, Structure, UserProfile
 from api.referentiel_benin import DEPARTEMENTS
 
 STRUCTURES = [
-    ("chu-mel", "CHU-MEL Cotonou", "CHU", "littoral"),
+    ("chu-mel", "CHU-MEL Cotonou", "CNHU", "littoral"),
     ("hz-parakou", "HZ Parakou", "HZ", "borgou"),
 ]
 

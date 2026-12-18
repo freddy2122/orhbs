@@ -65,11 +65,22 @@ orhsb/
 
 ```
 Département (12)
-  └── Zone sanitaire (24)
+  └── Zone sanitaire (34)
         └── Structure sanitaire (CHU, HZ, CS, CSCOM…)
               └── DeclarationRHS (par campagne)
               └── AgentSante (fiches individuelles)
 ```
+
+Niveaux de la pyramide sanitaire (`Structure.niveau`) :
+
+| Niveau | Types | Rattachement |
+|--------|-------|--------------|
+| Central | Hôpitaux nationaux de référence (CNHU-HKM, CHU-MEL) | Département |
+| Intermédiaire | DDS, CHUD | Département |
+| Périphérique | HZ, centres de santé, UVS, dispensaires | Zone sanitaire obligatoire |
+| Privé / confessionnel | Établissements privés et confessionnels | Zone sanitaire obligatoire |
+
+Une zone sanitaire ou une structure peut être classée **difficile d'accès** (avec un motif) ; la population de chaque zone sert au calcul des ratios et des déserts médicaux sur la carte.
 
 ### RBAC — 7 rôles + périmètre
 
