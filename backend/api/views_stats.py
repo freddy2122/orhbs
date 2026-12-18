@@ -46,6 +46,7 @@ def serialize_national_payload(stats):
         "departements_couverts": stats["departements_couverts"],
         "departements_total": stats["departements_total"],
         "en_attente_validation": stats["en_attente_validation"],
+        "zones_difficiles": stats.get("zones_difficiles"),
     }
 
 
@@ -67,6 +68,69 @@ def serialize_totals(totals):
         "agents_entretien": totals["agents_entretien"],
         "autre_personnel": totals["autre_personnel"],
         "structures_count": totals["structures_count"],
+    }
+
+
+def serialize_zone_ref(zone):
+    if not zone:
+        return None
+    return {
+        "code": zone.code,
+        "nom": zone.nom,
+        "population": zone.population,
+        "zone_difficile": zone.zone_difficile,
+        "motif_difficulte": zone.motif_difficulte,
+    }
+
+
+def serialize_departement_row(row):
+    dept = row["departement"]
+    return {
+        "departement": {"code": dept.code, "nom": dept.nom, "population": dept.population},
+        "rang": row["rang"],
+        "totals": serialize_totals(row["totals"]),
+        "secteurs": row["secteurs"],
+        "ratio_medecins": row["ratio_medecins"],
+        "structures_total": row["structures_total"],
+        "structures_declarantes": row["structures_declarantes"],
+        "taux_reponse": row["taux_reponse"],
+    }
+
+
+def serialize_zone_row(row):
+    return {
+        "zone": serialize_zone_ref(row["zone"]),
+        "departement": {"code": row["departement"].code, "nom": row["departement"].nom},
+        "totals": serialize_totals(row["totals"]),
+        "secteurs": row["secteurs"],
+        "ratio_medecins": row["ratio_medecins"],
+        "structures_total": row["structures_total"],
+        "structures_declarantes": row["structures_declarantes"],
+        "taux_reponse": row["taux_reponse"],
+    }
+
+
+def serialize_structure_row(row):
+    structure = row["structure"]
+    return {
+        "structure": {
+            "code": structure.code,
+            "nom": structure.nom,
+            "type_structure": structure.type_structure,
+            "type_structure_label": structure.get_type_structure_display(),
+            "secteur": structure.secteur,
+            "zone_difficile": structure.en_zone_difficile,
+            "motif_difficulte": structure.motif_difficulte
+            or (structure.zone_sanitaire.motif_difficulte if structure.zone_sanitaire else ""),
+        },
+        "departement": {"code": row["departement"].code, "nom": row["departement"].nom},
+        "zone": serialize_zone_ref(row["zone"]),
+        "effectif_total": row["effectif_total"],
+        "medecins": row["medecins"],
+        "infirmiers": row["infirmiers"],
+        "sages_femmes": row["sages_femmes"],
+        "dont_femmes": row["dont_femmes"],
+        "date_validation": row["date_validation"],
     }
 
 
@@ -112,21 +176,7 @@ class DepartementStatsView(APIView):
                 if dept.id != profile.departement_id:
                     continue
             
-            data.append(
-                {
-                    "departement": {
-                        "code": dept.code,
-                        "nom": dept.nom,
-                        "population": dept.population,
-                    },
-                    "rang": row["rang"],
-                    "totals": serialize_totals(row["totals"]),
-                    "ratio_medecins": row["ratio_medecins"],
-                    "structures_total": row["structures_total"],
-                    "structures_declarantes": row["structures_declarantes"],
-                    "taux_reponse": row["taux_reponse"],
-                }
-            )
+            data.append(serialize_departement_row(row))
         return Response({"campagne": serialize_campagne(campagne), "departements": data})
 
 
@@ -154,23 +204,7 @@ class ZoneStatsView(APIView):
             else get_active_campagne()
         )
         rows = zone_stats(campagne, departement_code)
-        data = []
-        for row in rows:
-            zone = row["zone"]
-            data.append(
-                {
-                    "zone": {"code": zone.code, "nom": zone.nom},
-                    "departement": {
-                        "code": row["departement"].code,
-                        "nom": row["departement"].nom,
-                    },
-                    "totals": serialize_totals(row["totals"]),
-                    "ratio_medecins": row["ratio_medecins"],
-                    "structures_total": row["structures_total"],
-                    "structures_declarantes": row["structures_declarantes"],
-                    "taux_reponse": row["taux_reponse"],
-                }
-            )
+        data = [serialize_zone_row(row) for row in rows]
         return Response({"campagne": serialize_campagne(campagne), "zones": data})
 
 
@@ -203,32 +237,11 @@ class StructureStatsView(APIView):
         data = []
         for row in rows:
             structure = row["structure"]
-            zone = row["zone"]
-            
+
             # Filtrer par périmètre utilisateur (structure)
             if profile.scope == UserProfile.Scope.STRUCTURE and profile.structure_id:
                 if structure.id != profile.structure_id:
                     continue
-            
-            data.append(
-                {
-                    "structure": {
-                        "code": structure.code,
-                        "nom": structure.nom,
-                        "type_structure": structure.type_structure,
-                        "type_structure_label": structure.get_type_structure_display(),
-                    },
-                    "departement": {
-                        "code": row["departement"].code,
-                        "nom": row["departement"].nom,
-                    },
-                    "zone": {"code": zone.code, "nom": zone.nom} if zone else None,
-                    "effectif_total": row["effectif_total"],
-                    "medecins": row["medecins"],
-                    "infirmiers": row["infirmiers"],
-                    "sages_femmes": row["sages_femmes"],
-                    "dont_femmes": row["dont_femmes"],
-                    "date_validation": row["date_validation"],
-                }
-            )
+
+            data.append(serialize_structure_row(row))
         return Response({"campagne": serialize_campagne(campagne), "structures": data})

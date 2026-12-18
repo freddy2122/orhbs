@@ -45,6 +45,37 @@ def aggregate_totals(qs):
     )
 
 
+SECTEURS = ("public", "prive", "confessionnel")
+CORPS_CLES = ("medecins", "infirmiers", "sages_femmes")
+
+
+def totals_by_secteur(qs) -> dict:
+    """Médecins / infirmiers / sages-femmes par secteur, déduit du type de structure."""
+    result = {secteur: {corps: 0 for corps in CORPS_CLES} for secteur in SECTEURS}
+    rows = qs.values("structure__type_structure").annotate(
+        **{corps: Coalesce(Sum(corps), 0) for corps in CORPS_CLES}
+    )
+    for row in rows:
+        bucket = result[Structure.secteur_du_type(row["structure__type_structure"])]
+        for corps in CORPS_CLES:
+            bucket[corps] += row[corps]
+    return result
+
+
+def zones_difficiles_stats(official) -> dict:
+    """Couverture RH des zones et structures difficiles d'accès."""
+    structures = Structure.objects.filter(actif=True).filter(Structure.zone_difficile_q())
+    totals = aggregate_totals(official.filter(Structure.zone_difficile_q("structure__")))
+    return {
+        "zones_count": ZoneSanitaire.objects.filter(actif=True, zone_difficile=True).count(),
+        "structures_count": structures.count(),
+        "effectif_total": totals["effectif_total"],
+        "medecins": totals["medecins"],
+        "infirmiers": totals["infirmiers"],
+        "sages_femmes": totals["sages_femmes"],
+    }
+
+
 def ratio_per_10k(value: int, population: int) -> float:
     if not population:
         return 0.0
@@ -105,6 +136,7 @@ def national_stats(campagne: Optional[CampagneCollecte] = None) -> dict:
         "departements_couverts": official.values("structure__departement_id").distinct().count(),
         "departements_total": dept_count,
         "en_attente_validation": pending,
+        "zones_difficiles": zones_difficiles_stats(official),
     }
 
 
@@ -124,6 +156,7 @@ def departement_stats(campagne: Optional[CampagneCollecte] = None) -> list:
             {
                 "departement": dept,
                 "totals": totals,
+                "secteurs": totals_by_secteur(dept_qs),
                 "ratio_medecins": ratio_per_10k(totals["medecins"], dept.population),
                 "structures_total": structures_total,
                 "structures_declarantes": declared,
@@ -159,7 +192,12 @@ def zone_stats(
                 "zone": zone,
                 "departement": zone.departement,
                 "totals": totals,
-                "ratio_medecins": ratio_per_10k(totals["medecins"], zone.departement.population),
+                "secteurs": totals_by_secteur(zone_qs),
+                # Population de la zone elle-même : la diviser par celle du département
+                # sous-estimait tous les ratios. Sans population, pas de ratio.
+                "ratio_medecins": (
+                    ratio_per_10k(totals["medecins"], zone.population) if zone.population else None
+                ),
                 "structures_total": structures_total,
                 "structures_declarantes": declared,
                 "taux_reponse": rate,

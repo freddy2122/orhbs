@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Building2, Filter, MapPin, ShieldCheck, X } from 'lucide-react'
+import { AlertTriangle, Building2, Filter, MapPin, ShieldCheck, X } from 'lucide-react'
 import { ChoroplethMap } from '../components/map/ChoroplethMap'
 import { HealthFacilitiesMap } from '../components/map/HealthFacilitiesMap'
 import { PageBanner } from '../components/ui/PageBanner'
 import { EmptyState } from '../components/ui/EmptyState'
 import { Spinner } from '../components/ui/Spinner'
-import { FACILITY_TYPES, filterFacilities, type HealthFacility } from '../constants/facilitiesData'
+import {
+  FACILITY_TYPES,
+  filterFacilities,
+  ZONE_DIFFICILE_COLOR,
+  type HealthFacility,
+} from '../constants/facilitiesData'
 import { getRegistryEntryById } from '../constants/registryData'
 import {
   facilitiesFromStructureStats,
@@ -15,11 +20,12 @@ import {
 } from '../lib/map-from-stats'
 import {
   fetchPublicDepartementStats,
+  fetchPublicNationalStats,
   fetchPublicStructureStats,
   fetchPublicZoneStats,
 } from '../lib/public-api'
 import { PUBLIC_DATA_NOTICE } from '../lib/security'
-import type { DepartementStatsRow, ZoneStatsRow } from '../types/stats'
+import type { DepartementStatsRow, ZonesDifficilesStats, ZoneStatsRow } from '../types/stats'
 
 export function CartographyPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -28,6 +34,8 @@ export function CartographyPage() {
 
   const [typeFilter, setTypeFilter] = useState<(typeof FACILITY_TYPES)[number]>('Tous')
   const [deptFilter, setDeptFilter] = useState('Tous')
+  const [onlyZoneDifficile, setOnlyZoneDifficile] = useState(false)
+  const [zonesDifficiles, setZonesDifficiles] = useState<ZonesDifficilesStats | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(structureParam)
   const [annuaireBanner, setAnnuaireBanner] = useState(fromAnnuaire && !!structureParam)
   const [deptRows, setDeptRows] = useState<DepartementStatsRow[]>([])
@@ -47,6 +55,9 @@ export function CartographyPage() {
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false))
+    fetchPublicNationalStats()
+      .then((data) => setZonesDifficiles(data.zones_difficiles ?? null))
+      .catch(() => setZonesDifficiles(null))
   }, [])
 
   useEffect(() => {
@@ -90,8 +101,8 @@ export function CartographyPage() {
   }, [structureParam, fromAnnuaire, facilities])
 
   const filtered = useMemo(
-    () => filterFacilities(facilities, typeFilter, deptFilter),
-    [facilities, typeFilter, deptFilter],
+    () => filterFacilities(facilities, typeFilter, deptFilter, onlyZoneDifficile),
+    [facilities, typeFilter, deptFilter, onlyZoneDifficile],
   )
 
   const dismissAnnuaireBanner = () => {
@@ -190,6 +201,42 @@ export function CartographyPage() {
         </div>
       </section>
 
+      {zonesDifficiles && (
+        <section className="border-t border-[#e8ecf0] py-10">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6">
+            <div className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5" style={{ color: ZONE_DIFFICILE_COLOR }} />
+              <h2 className="text-xl font-semibold text-institutional-black">Zones difficiles d&apos;accès</h2>
+            </div>
+            {zonesDifficiles.zones_count === 0 && zonesDifficiles.structures_count === 0 ? (
+              <p className="mt-3 text-sm text-dark-text/60">
+                Aucune zone sanitaire ni structure n&apos;est encore classée « difficile d&apos;accès ».
+                Le classement est fait par l&apos;administration de l&apos;ORHS.
+              </p>
+            ) : (
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  { label: 'Zones sanitaires classées', value: zonesDifficiles.zones_count },
+                  { label: 'Structures concernées', value: zonesDifficiles.structures_count },
+                  { label: 'Agents recensés (validés)', value: zonesDifficiles.effectif_total },
+                  {
+                    label: 'Médecins · infirmiers · sages-femmes',
+                    value: `${zonesDifficiles.medecins} · ${zonesDifficiles.infirmiers} · ${zonesDifficiles.sages_femmes}`,
+                  },
+                ].map((item) => (
+                  <div key={item.label} className="rounded-xl border border-orange-200 bg-orange-50/60 p-4">
+                    <p className="text-2xl font-bold text-institutional-black">
+                      {typeof item.value === 'number' ? item.value.toLocaleString('fr-FR') : item.value}
+                    </p>
+                    <p className="mt-1 text-xs text-dark-text/60">{item.label}</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
+
       <section id="facilities-map" className="border-t border-[#e8ecf0] bg-light-gray/30 py-14 sm:py-16">
         <div className="mx-auto max-w-7xl px-4 sm:px-6">
           <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -230,6 +277,19 @@ export function CartographyPage() {
                   <option key={d} value={d}>{d === 'Tous' ? 'Tous départements' : d}</option>
                 ))}
               </select>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={onlyZoneDifficile}
+                  onChange={(e) => {
+                    setOnlyZoneDifficile(e.target.checked)
+                    setSelectedId(null)
+                    setSearchParams({}, { replace: true })
+                  }}
+                  className="h-4 w-4 rounded"
+                />
+                Zones difficiles uniquement
+              </label>
             </div>
           </div>
 
@@ -244,6 +304,7 @@ export function CartographyPage() {
               facilities={facilities}
               typeFilter={typeFilter}
               deptFilter={deptFilter}
+              onlyZoneDifficile={onlyZoneDifficile}
               selectedId={selectedId}
               onSelect={(f) => {
                 setSelectedId(f?.id ?? null)
@@ -271,6 +332,11 @@ export function CartographyPage() {
                 <span className="rounded bg-institutional-black/10 px-2 py-0.5 text-xs font-medium text-institutional-black">
                   {facility.type}
                 </span>
+                {facility.zoneDifficile && (
+                  <span className="ml-2 rounded bg-orange-100 px-2 py-0.5 text-xs font-medium text-orange-800">
+                    Zone difficile
+                  </span>
+                )}
                 <h3 className="mt-2 font-semibold text-institutional-black">{facility.name}</h3>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-dark-text/60">
                   <MapPin className="h-3.5 w-3.5 shrink-0" />

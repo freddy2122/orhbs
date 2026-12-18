@@ -32,6 +32,15 @@ class ZoneSanitaire(models.Model):
         on_delete=models.PROTECT,
         related_name="zones_sanitaires",
     )
+    population = models.PositiveIntegerField(
+        default=0,
+        help_text="Population couverte par la zone ; 0 = non renseignée (aucun ratio calculé).",
+    )
+    zone_difficile = models.BooleanField(
+        default=False,
+        help_text="Zone classée difficile d'accès (enclavement, insécurité, éloignement…).",
+    )
+    motif_difficulte = models.CharField(max_length=255, blank=True)
     actif = models.BooleanField(default=True)
 
     class Meta:
@@ -79,9 +88,31 @@ class Structure(models.Model):
         TypeStructure.CONFESSIONNEL: Niveau.PRIVE,
     }
 
+    SECTEUR_PAR_TYPE = {
+        TypeStructure.PRIVE: "prive",
+        TypeStructure.CONFESSIONNEL: "confessionnel",
+    }
+
     @property
     def niveau(self) -> str:
         return self.NIVEAU_PAR_TYPE.get(self.type_structure, self.Niveau.PERIPHERIQUE).value
+
+    @classmethod
+    def secteur_du_type(cls, type_structure) -> str:
+        return cls.SECTEUR_PAR_TYPE.get(type_structure, "public")
+
+    @property
+    def secteur(self) -> str:
+        return self.secteur_du_type(self.type_structure)
+
+    @property
+    def en_zone_difficile(self) -> bool:
+        """Difficile soit par classement propre (structure isolée), soit par sa zone sanitaire."""
+        return self.zone_difficile or bool(self.zone_sanitaire and self.zone_sanitaire.zone_difficile)
+
+    @classmethod
+    def zone_difficile_q(cls, prefix: str = "") -> Q:
+        return Q(**{f"{prefix}zone_difficile": True}) | Q(**{f"{prefix}zone_sanitaire__zone_difficile": True})
 
     code = models.SlugField(max_length=50, unique=True)
     nom = models.CharField(max_length=200)
@@ -102,6 +133,11 @@ class Structure(models.Model):
         null=True,
         blank=True,
     )
+    zone_difficile = models.BooleanField(
+        default=False,
+        help_text="Structure isolée / difficile d'accès, même si sa zone ne l'est pas.",
+    )
+    motif_difficulte = models.CharField(max_length=255, blank=True)
     actif = models.BooleanField(default=True)
 
     class Meta:

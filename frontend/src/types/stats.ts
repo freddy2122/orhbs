@@ -28,6 +28,32 @@ export type TotalsBlock = {
   structures_count: number
 }
 
+export type CorpsCles = { medecins: number; infirmiers: number; sages_femmes: number }
+
+/** Répartition par secteur, déduite du type de structure (privé, confessionnel, sinon public). */
+export type SecteursBlock = {
+  public: CorpsCles
+  prive: CorpsCles
+  confessionnel: CorpsCles
+}
+
+export type ZonesDifficilesStats = {
+  zones_count: number
+  structures_count: number
+  effectif_total: number
+  medecins: number
+  infirmiers: number
+  sages_femmes: number
+}
+
+export type ZoneRef = {
+  code: string
+  nom: string
+  population?: number
+  zone_difficile?: boolean
+  motif_difficulte?: string
+}
+
 export type NationalStats = {
   campagne: CampagneRef | null
   effectif_total: number
@@ -52,12 +78,14 @@ export type NationalStats = {
   departements_couverts: number
   departements_total: number
   en_attente_validation: number
+  zones_difficiles?: ZonesDifficilesStats | null
 }
 
 export type DepartementStatsRow = {
   departement: { code: string; nom: string; population: number }
   rang: number
   totals: TotalsBlock
+  secteurs?: SecteursBlock
   ratio_medecins: number
   structures_total: number
   structures_declarantes: number
@@ -70,10 +98,12 @@ export type DepartementStatsResponse = {
 }
 
 export type ZoneStatsRow = {
-  zone: { code: string; nom: string }
+  zone: ZoneRef
   departement: { code: string; nom: string }
   totals: TotalsBlock
-  ratio_medecins: number
+  secteurs?: SecteursBlock
+  /** null quand la population de la zone n'est pas renseignée */
+  ratio_medecins: number | null
   structures_total: number
   structures_declarantes: number
   taux_reponse: number
@@ -90,9 +120,12 @@ export type StructureStatsRow = {
     nom: string
     type_structure: string
     type_structure_label: string
+    secteur?: 'public' | 'prive' | 'confessionnel'
+    zone_difficile?: boolean
+    motif_difficulte?: string
   }
   departement: { code: string; nom: string }
-  zone: { code: string; nom: string } | null
+  zone: ZoneRef | null
   effectif_total: number
   medecins: number
   infirmiers: number

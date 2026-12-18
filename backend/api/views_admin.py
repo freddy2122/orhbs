@@ -91,6 +91,26 @@ def _apply_user_profile(user, profile_data):
     UserProfile.objects.update_or_create(user=user, defaults=defaults)
 
 
+
+def _difficulte_defaults(data, with_population=False):
+    """Champs « zone difficile » (et population de zone) envoyés à la création.
+
+    Seuls les champs présents sont repris : un POST qui met à jour une entité
+    existante sans les fournir ne doit pas les remettre à zéro.
+    """
+    defaults = {}
+    if "zone_difficile" in data:
+        value = data.get("zone_difficile")
+        defaults["zone_difficile"] = value in (True, "true", "True", "1", 1, "on")
+    if "motif_difficulte" in data:
+        defaults["motif_difficulte"] = (data.get("motif_difficulte") or "").strip()[:255]
+    if with_population and "population" in data:
+        try:
+            defaults["population"] = max(int(data.get("population") or 0), 0)
+        except (TypeError, ValueError):
+            pass
+    return defaults
+
 class OrganizationManagementView(APIView):
     permission_classes = [IsAuthenticated, IsAdmin]
 
@@ -140,6 +160,7 @@ class OrganizationManagementView(APIView):
                     "nom": nom,
                     "departement": departement,
                     "actif": request.data.get("actif", True),
+                    **_difficulte_defaults(request.data, with_population=True),
                 },
             )
             self._log_org(request, "CREATE" if created else "UPDATE", "zone", zone)
@@ -168,6 +189,7 @@ class OrganizationManagementView(APIView):
                     "departement": departement,
                     "zone_sanitaire": zone,
                     "actif": request.data.get("actif", True),
+                    **_difficulte_defaults(request.data),
                 },
             )
             self._log_org(request, "CREATE" if created else "UPDATE", "structure", structure)

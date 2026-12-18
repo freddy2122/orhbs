@@ -28,12 +28,16 @@ export type TerritoryStats = {
   communes?: CommuneStats[]
 }
 
+/** Subdivision affichée au zoom départemental : une zone sanitaire. */
 export type CommuneStats = {
   id: string
   name: string
   classification: DataClassification
+  /** 0 = population non renseignée : aucun ratio ni désert médical calculé */
   population: number
   sectors: StaffBySector
+  zoneDifficile?: boolean
+  motifDifficulte?: string
 }
 
 export type TrainingInstitution = {
@@ -124,13 +128,32 @@ export function getStaffCount(
   return total
 }
 
-export function getDoctorRatio(sectors: StaffBySector, sector: Sector, population: number): number {
+/** Médecins pour 10 000 habitants ; null si la population n'est pas renseignée. */
+export function getDoctorRatio(sectors: StaffBySector, sector: Sector, population: number): number | null {
+  if (!(population > 0)) return null
   const doctors = getStaffCount(sectors, sector, 'medecins')
-  return population > 0 ? (doctors / population) * 10000 : 0
+  return (doctors / population) * 10000
 }
 
+/** Seuil retenu pour signaler un désert médical : médecins pour 10 000 habitants. */
+export const MEDICAL_DESERT_THRESHOLD = 1.0
+
 export function isMedicalDesert(sectors: StaffBySector, sector: Sector, population: number): boolean {
-  return getDoctorRatio(sectors, sector, population) < 1.0
+  const ratio = getDoctorRatio(sectors, sector, population)
+  // Sans population connue on ne peut rien conclure : pas de faux « désert ».
+  return ratio !== null && ratio < MEDICAL_DESERT_THRESHOLD
+}
+
+/** Moyenne nationale médecins / 10 000 hab., calculée sur les territoires fournis. */
+export function getNationalDoctorRatio(territories: TerritoryStats[], sector: Sector): number | null {
+  let doctors = 0
+  let population = 0
+  for (const t of territories) {
+    if (!(t.population > 0)) continue
+    doctors += getStaffCount(t.sectors, sector, 'medecins')
+    population += t.population
+  }
+  return population > 0 ? (doctors / population) * 10000 : null
 }
 
 export function getChoroplethColor(density: number, maxDensity: number): string {

@@ -45,7 +45,17 @@ class ZoneSanitaireSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ZoneSanitaire
-        fields = ("id", "code", "nom", "departement", "departement_id", "actif")
+        fields = (
+            "id",
+            "code",
+            "nom",
+            "departement",
+            "departement_id",
+            "population",
+            "zone_difficile",
+            "motif_difficulte",
+            "actif",
+        )
 
 
 class StructureSerializer(serializers.ModelSerializer):
@@ -57,6 +67,7 @@ class StructureSerializer(serializers.ModelSerializer):
     )
     niveau = serializers.CharField(read_only=True)
     niveau_label = serializers.SerializerMethodField()
+    en_zone_difficile = serializers.BooleanField(read_only=True)
     departement_id = serializers.PrimaryKeyRelatedField(
         source="departement",
         queryset=Departement.objects.all(),
@@ -102,6 +113,9 @@ class StructureSerializer(serializers.ModelSerializer):
             "departement_id",
             "zone_sanitaire",
             "zone_sanitaire_id",
+            "zone_difficile",
+            "motif_difficulte",
+            "en_zone_difficile",
             "actif",
         )
 

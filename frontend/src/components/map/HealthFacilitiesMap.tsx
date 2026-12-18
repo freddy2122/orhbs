@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { Building2, BedDouble, Clock, MapPin, Phone, ShieldCheck } from 'lucide-react'
+import { AlertTriangle, Building2, BedDouble, Clock, MapPin, Phone, ShieldCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { MAP_REGIONS } from '../../constants/mapData'
 import {
@@ -7,6 +7,7 @@ import {
   FACILITY_TYPE_LABELS,
   filterFacilities,
   HEALTH_FACILITIES,
+  ZONE_DIFFICILE_COLOR,
   type FacilityType,
   type HealthFacility,
 } from '../../constants/facilitiesData'
@@ -16,6 +17,7 @@ type HealthFacilitiesMapProps = {
   facilities?: HealthFacility[]
   typeFilter?: (typeof import('../../constants/facilitiesData').FACILITY_TYPES)[number]
   deptFilter?: string
+  onlyZoneDifficile?: boolean
   selectedId?: string | null
   onSelect?: (facility: HealthFacility | null) => void
 }
@@ -24,6 +26,7 @@ export function HealthFacilitiesMap({
   facilities: facilitiesProp,
   typeFilter = 'Tous',
   deptFilter = 'Tous',
+  onlyZoneDifficile = false,
   selectedId,
   onSelect,
 }: HealthFacilitiesMapProps) {
@@ -33,8 +36,8 @@ export function HealthFacilitiesMap({
   const activeId = selectedId ?? internalSelected
   const source = facilitiesProp ?? HEALTH_FACILITIES
   const facilities = useMemo(
-    () => filterFacilities(source, typeFilter, deptFilter),
-    [source, typeFilter, deptFilter],
+    () => filterFacilities(source, typeFilter, deptFilter, onlyZoneDifficile),
+    [source, typeFilter, deptFilter, onlyZoneDifficile],
   )
 
   const selected = facilities.find((f) => f.id === activeId) ?? source.find((f) => f.id === activeId)
@@ -83,6 +86,18 @@ export function HealthFacilitiesMap({
                       className="pointer-events-none"
                     />
                   )}
+                  {facility.zoneDifficile && (
+                    <circle
+                      cx={facility.mapX}
+                      cy={facility.mapY}
+                      r={r + 3}
+                      fill="none"
+                      stroke={ZONE_DIFFICILE_COLOR}
+                      strokeWidth={2}
+                      strokeDasharray="3 2"
+                      className="pointer-events-none"
+                    />
+                  )}
                   <circle
                     cx={facility.mapX}
                     cy={facility.mapY}
@@ -95,7 +110,10 @@ export function HealthFacilitiesMap({
                     onMouseEnter={() => setHoveredId(facility.id)}
                     onMouseLeave={() => setHoveredId(null)}
                   />
-                  <title>{facility.name} — {facility.type}</title>
+                  <title>
+                    {facility.name} — {facility.type}
+                    {facility.zoneDifficile ? ' — zone difficile d’accès' : ''}
+                  </title>
                 </g>
               )
             })}
@@ -111,7 +129,17 @@ export function HealthFacilitiesMap({
                 {type}
               </span>
             ))}
+            <span className="flex items-center gap-1.5">
+              <span
+                className="inline-block h-3.5 w-3.5 rounded-full border-2 border-dashed"
+                style={{ borderColor: ZONE_DIFFICILE_COLOR }}
+              />
+              Zone difficile d&apos;accès
+            </span>
           </div>
+          <p className="mt-2 text-center text-[11px] text-dark-text/45">
+            Position indicative dans le département : les coordonnées GPS des structures ne sont pas encore enregistrées.
+          </p>
         </div>
 
         <div className="lg:col-span-2">
@@ -142,14 +170,26 @@ function FacilityPanel({ facility }: { facility: HealthFacility }) {
       </span>
       <h3 className="mt-2 text-lg font-bold text-institutional-black">{facility.name}</h3>
       <p className="text-xs text-dark-text/50">{FACILITY_TYPE_LABELS[facility.type]}</p>
+      {facility.zoneDifficile && (
+        <p
+          className="mt-3 flex items-start gap-2 rounded px-3 py-2 text-xs font-medium"
+          style={{ background: '#FFF7ED', color: '#9A3412' }}
+        >
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>
+            Zone difficile d&apos;accès
+            {facility.motifDifficulte && <span className="block font-normal">{facility.motifDifficulte}</span>}
+          </span>
+        </p>
+      )}
 
       <dl className="mt-4 space-y-2.5 text-sm">
         <div className="flex gap-2">
           <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-health-green" />
           <div>
-            <dt className="text-dark-text/50">Localisation</dt>
+            <dt className="text-dark-text/50">Zone sanitaire · département</dt>
             <dd className="font-medium">{facility.commune}, {facility.dept}</dd>
-            <dd className="text-xs text-dark-text/55">{facility.address}</dd>
+            {facility.address && <dd className="text-xs text-dark-text/55">{facility.address}</dd>}
           </div>
         </div>
         {facility.beds !== undefined ? (
@@ -169,13 +209,15 @@ function FacilityPanel({ facility }: { facility: HealthFacility }) {
             </div>
           </div>
         )}
-        <div className="flex gap-2">
-          <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" />
-          <div>
-            <dt className="text-dark-text/50">Horaires</dt>
-            <dd className="font-medium">{facility.openingHours}</dd>
+        {facility.openingHours && (
+          <div className="flex gap-2">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-gold-deep" />
+            <div>
+              <dt className="text-dark-text/50">Horaires</dt>
+              <dd className="font-medium">{facility.openingHours}</dd>
+            </div>
           </div>
-        </div>
+        )}
         {facility.phone && (
           <div className="flex gap-2">
             <Phone className="mt-0.5 h-4 w-4 shrink-0 text-dark-text/40" />
@@ -198,9 +240,11 @@ function FacilityPanel({ facility }: { facility: HealthFacility }) {
         </div>
       </div>
 
-      <p className="mt-4 font-mono text-[10px] text-dark-text/35">
-        GPS : {facility.lat.toFixed(2)}°N, {facility.lng.toFixed(2)}°E
-      </p>
+      {(facility.lat !== 0 || facility.lng !== 0) && (
+        <p className="mt-4 font-mono text-[10px] text-dark-text/35">
+          GPS : {facility.lat.toFixed(2)}°N, {facility.lng.toFixed(2)}°E
+        </p>
+      )}
 
       {facility.registryId && (
         <Link

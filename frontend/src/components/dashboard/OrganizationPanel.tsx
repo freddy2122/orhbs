@@ -83,6 +83,8 @@ export function OrganizationPanel() {
     departement_id: '',
     zone_sanitaire_id: '',
     type_structure: 'CS',
+    zone_difficile: false,
+    motif_difficulte: '',
   })
   const [confirm, setConfirm] = useState<{ kind: OrgKind; id: number; action: 'delete' | 'deactivate' } | null>(null)
 
@@ -111,6 +113,8 @@ export function OrganizationPanel() {
       departement_id: '',
       zone_sanitaire_id: '',
       type_structure: 'CS',
+      zone_difficile: false,
+      motif_difficulte: '',
     })
     setEditingId(null)
     setEditingKind(null)
@@ -127,7 +131,18 @@ export function OrganizationPanel() {
         code: form.code.trim(),
         nom: form.nom.trim(),
         ...(form.kind === 'departement' ? { population: Number(form.population || 0) } : {}),
-        ...(form.kind === 'zone' ? { departement_id: Number(form.departement_id) } : {}),
+        ...(form.kind === 'zone'
+          ? {
+              departement_id: Number(form.departement_id),
+              population: Number(form.population || 0),
+            }
+          : {}),
+        ...(form.kind !== 'departement'
+          ? {
+              zone_difficile: form.zone_difficile,
+              motif_difficulte: form.zone_difficile ? form.motif_difficulte.trim() : '',
+            }
+          : {}),
         ...(form.kind === 'structure'
           ? {
               departement_id: Number(form.departement_id),
@@ -163,6 +178,8 @@ export function OrganizationPanel() {
       departement_id: 'departement' in item && item.departement ? String(item.departement.id) : '',
       zone_sanitaire_id: 'zone_sanitaire' in item && item.zone_sanitaire ? String(item.zone_sanitaire.id) : '',
       type_structure: 'type_structure' in item ? item.type_structure : 'CS',
+      zone_difficile: 'zone_difficile' in item ? Boolean(item.zone_difficile) : false,
+      motif_difficulte: 'motif_difficulte' in item ? (item.motif_difficulte ?? '') : '',
     })
   }
 
@@ -230,7 +247,17 @@ export function OrganizationPanel() {
         <span>
           {structure.nom} <span className="text-xs text-dark-text/50">({structure.code})</span>
         </span>
-        {statusBadge(structure)}
+        <span className="flex items-center gap-2">
+          {structure.en_zone_difficile && (
+            <span
+              className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800"
+              title={structure.zone_difficile ? 'Structure classée difficile d’accès' : 'Située dans une zone sanitaire difficile'}
+            >
+              {structure.zone_difficile ? 'Structure isolée' : 'Zone difficile'}
+            </span>
+          )}
+          {statusBadge(structure)}
+        </span>
       </div>
       {renderActions('structure', structure)}
     </li>
@@ -369,9 +396,9 @@ export function OrganizationPanel() {
             />
           </label>
 
-          {form.kind === 'departement' && (
-            <label className="grid gap-1 text-sm font-medium text-dark-text md:col-span-2">
-              Population estimée
+          {(form.kind === 'departement' || form.kind === 'zone') && (
+            <label className={`grid gap-1 text-sm font-medium text-dark-text ${form.kind === 'departement' ? 'md:col-span-2' : ''}`}>
+              {form.kind === 'zone' ? 'Population couverte par la zone' : 'Population estimée'}
               <input
                 type="number"
                 min={0}
@@ -442,6 +469,31 @@ export function OrganizationPanel() {
                 </select>
               </label>
             </>
+          )}
+
+          {form.kind !== 'departement' && (
+            <div className="grid gap-2 rounded-lg border border-orange-200 bg-orange-50/50 p-3 md:col-span-2">
+              <label className="flex items-center gap-2 text-sm font-medium text-dark-text">
+                <input
+                  type="checkbox"
+                  checked={form.zone_difficile}
+                  onChange={(event) => setForm((current) => ({ ...current, zone_difficile: event.target.checked }))}
+                  className="h-4 w-4"
+                />
+                {form.kind === 'zone'
+                  ? 'Zone difficile d’accès (toutes ses structures sont concernées)'
+                  : 'Structure isolée / difficile d’accès (même si sa zone ne l’est pas)'}
+              </label>
+              {form.zone_difficile && (
+                <input
+                  value={form.motif_difficulte}
+                  maxLength={255}
+                  onChange={(event) => setForm((current) => ({ ...current, motif_difficulte: event.target.value }))}
+                  placeholder="Motif : enclavement, pistes impraticables en saison des pluies, insécurité…"
+                  className="rounded-lg border border-[#dde3ea] bg-white px-3 py-2 outline-none focus:border-health-green/40 focus:ring-2 focus:ring-health-green/15"
+                />
+              )}
+            </div>
           )}
 
           <div className="md:col-span-2 flex justify-end items-center gap-2">
@@ -530,8 +582,19 @@ export function OrganizationPanel() {
                     {node.zones.map((zoneNode) => (
                       <details key={zoneNode.zone.id} open={query.trim() !== ''} className="rounded-lg border border-[#e8ecf0]">
                         <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 bg-light-gray px-3 py-2 text-sm">
-                          <span className="font-medium">{zoneNode.zone.nom}</span>
+                          <span className="flex items-center gap-2 font-medium">
+                            {zoneNode.zone.nom}
+                            {zoneNode.zone.zone_difficile && (
+                              <span
+                                className="rounded bg-orange-100 px-2 py-0.5 text-[11px] font-medium text-orange-800"
+                                title={zoneNode.zone.motif_difficulte || undefined}
+                              >
+                                Zone difficile
+                              </span>
+                            )}
+                          </span>
                           <span className="flex items-center gap-2 text-xs text-dark-text/60">
+                            {zoneNode.zone.population ? `${zoneNode.zone.population.toLocaleString('fr-FR')} hab. · ` : ''}
                             {zoneNode.count} structure(s)
                             {statusBadge(zoneNode.zone)}
                           </span>

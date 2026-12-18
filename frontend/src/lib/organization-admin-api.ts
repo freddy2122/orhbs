@@ -13,6 +13,9 @@ export type ZoneRow = {
   id: number
   code: string
   nom: string
+  population?: number
+  zone_difficile?: boolean
+  motif_difficulte?: string
   actif: boolean
   departement?: DepartmentRow | null
 }
@@ -27,6 +30,10 @@ export type StructureRow = {
   type_structure_label: string
   niveau: StructureNiveau
   niveau_label: string
+  zone_difficile?: boolean
+  motif_difficulte?: string
+  /** Classée elle-même ou située dans une zone sanitaire difficile */
+  en_zone_difficile?: boolean
   actif: boolean
   departement?: DepartmentRow | null
   zone_sanitaire?: ZoneRow | null
@@ -48,6 +55,8 @@ export type OrgPayload = {
   departement_id?: number | null
   zone_sanitaire_id?: number | null
   type_structure?: string
+  zone_difficile?: boolean
+  motif_difficulte?: string
   actif?: boolean
 }
 

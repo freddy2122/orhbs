@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   ChevronLeft,
   Download,
   GraduationCap,
@@ -11,9 +12,10 @@ import {
   DEPARTMENTS,
   getChoroplethFill,
   getDoctorRatio,
+  getNationalDoctorRatio,
   getStaffCount,
   isMedicalDesert,
-  NATIONAL_AVERAGE,
+  MEDICAL_DESERT_THRESHOLD,
   TRAINING_INSTITUTIONS,
   type CommuneStats,
   type MapViewLevel,
@@ -21,6 +23,7 @@ import {
   type Sector,
   type TerritoryStats,
 } from '../../constants/mapData'
+import { ZONE_DIFFICILE_COLOR } from '../../constants/facilitiesData'
 import { PUBLIC_DATA_NOTICE } from '../../lib/security'
 
 const PROFESSION_OPTIONS: { value: ProfessionFilter; label: string }[] = [
@@ -45,15 +48,19 @@ type TooltipData = {
   infirmiers: number
   sagesFemmes: number
   total: number
-  ratio: number
+  /** null : population non renseignée */
+  ratio: number | null
   rank?: number
-  vsNational: string
+  vsNational: string | null
   isDesert: boolean
+  zoneDifficile: boolean
+  motifDifficulte: string
 }
 
 function buildTooltip(
   territory: TerritoryStats | CommuneStats,
   sector: Sector,
+  nationalRatio: number | null,
   rank?: number,
 ): TooltipData {
   const medecins = getStaffCount(territory.sectors, sector, 'medecins')
@@ -61,18 +68,21 @@ function buildTooltip(
   const sagesFemmes = getStaffCount(territory.sectors, sector, 'sagesFemmes')
   const total = getStaffCount(territory.sectors, sector, 'all')
   const ratio = getDoctorRatio(territory.sectors, sector, territory.population)
-  const diff = ratio - NATIONAL_AVERAGE.ratioPer10000
+  const diff = ratio !== null && nationalRatio !== null ? ratio - nationalRatio : null
+  const isZone = !('nationalRank' in territory)
   return {
     name: territory.name,
-    level: 'nationalRank' in territory ? 'Département' : 'Commune',
+    level: isZone ? 'Zone sanitaire' : 'Département',
     medecins,
     infirmiers,
     sagesFemmes,
     total,
-    ratio: Math.round(ratio * 100) / 100,
+    ratio: ratio === null ? null : Math.round(ratio * 100) / 100,
     rank,
-    vsNational: diff >= 0 ? `+${diff.toFixed(1)} vs moyenne` : `${diff.toFixed(1)} vs moyenne`,
+    vsNational: diff === null ? null : `${diff >= 0 ? '+' : ''}${diff.toFixed(2)} vs moyenne nationale`,
     isDesert: isMedicalDesert(territory.sectors, sector, territory.population),
+    zoneDifficile: isZone && Boolean((territory as CommuneStats).zoneDifficile),
+    motifDifficulte: isZone ? ((territory as CommuneStats).motifDifficulte ?? '') : '',
   }
 }
 
@@ -103,42 +113,45 @@ export function ChoroplethMap({
     }
   }, [selectedDept?.communes?.length])
 
-  const densities = useMemo(() => {
-    if (viewLevel === 'national') {
-      return territories.map((d) => ({
-        id: d.id,
-        density: d.population > 0
-          ? getStaffCount(d.sectors, sector, profession) / (d.population / 10000)
-          : getStaffCount(d.sectors, sector, profession),
-      }))
+  const nationalRatio = useMemo(() => getNationalDoctorRatio(territories, sector), [territories, sector])
+
+  // Densité pour 10 000 hab. seulement si tous les territoires affichés ont une population ;
+  // sinon on colore sur les effectifs bruts, pour ne pas mélanger deux échelles.
+  const { densities, densityIsRatio } = useMemo(() => {
+    const items: (TerritoryStats | CommuneStats)[] =
+      viewLevel === 'national' ? territories : (selectedDept?.communes ?? [])
+    const isRatio = items.length > 0 && items.every((t) => t.population > 0)
+    return {
+      densityIsRatio: isRatio,
+      densities: items.map((t) => {
+        const count = getStaffCount(t.sectors, sector, profession)
+        return { id: t.id, density: isRatio ? count / (t.population / 10000) : count }
+      }),
     }
-    return (selectedDept?.communes ?? []).map((c) => ({
-      id: c.id,
-      density: getStaffCount(c.sectors, sector, profession) / (c.population / 10000),
-    }))
   }, [viewLevel, selectedDept, sector, profession, territories])
 
   const maxDensity = Math.max(...densities.map((d) => d.density), 1)
+  const zonesDifficilesCount = (selectedDept?.communes ?? []).filter((c) => c.zoneDifficile).length
 
   const handleDeptClick = useCallback(
     (dept: TerritoryStats) => {
       setSelectedDeptId(dept.id)
       setSelectedCommuneId(null)
-      setTooltip(buildTooltip(dept, sector, dept.nationalRank))
+      setTooltip(buildTooltip(dept, sector, nationalRatio, dept.nationalRank))
       onSelectDepartment?.(dept.id)
       if (dept.communes?.length) {
         setViewLevel('department')
       }
     },
-    [sector, onSelectDepartment],
+    [sector, nationalRatio, onSelectDepartment],
   )
 
   const handleCommuneClick = useCallback(
     (commune: CommuneStats) => {
       setSelectedCommuneId(commune.id)
-      setTooltip(buildTooltip(commune, sector))
+      setTooltip(buildTooltip(commune, sector, nationalRatio))
     },
-    [sector],
+    [sector, nationalRatio],
   )
 
   const exportPNG = () => {
@@ -248,7 +261,7 @@ export function ChoroplethMap({
               onClick={() => {
                 setViewLevel('department')
                 setSelectedCommuneId(null)
-                setTooltip(buildTooltip(selectedDept, sector, selectedDept.nationalRank))
+                setTooltip(buildTooltip(selectedDept, sector, nationalRatio, selectedDept.nationalRank))
               }}
               className={`font-medium ${viewLevel === 'department' && !selectedCommuneId ? 'text-health-green' : 'text-institutional-black hover:underline'}`}
             >
@@ -319,7 +332,7 @@ export function ChoroplethMap({
                       onClick={() => handleDeptClick(dept)}
                       onMouseEnter={() => {
                         setHoveredId(dept.id)
-                        setTooltip(buildTooltip(dept, sector, dept.nationalRank))
+                        setTooltip(buildTooltip(dept, sector, nationalRatio, dept.nationalRank))
                       }}
                       onMouseLeave={() => setHoveredId(null)}
                     />
@@ -355,14 +368,37 @@ export function ChoroplethMap({
                       strokeWidth={isActive ? 3 : 2}
                       className="cursor-pointer"
                       onClick={() => handleCommuneClick(commune)}
-                      onMouseEnter={() => setTooltip(buildTooltip(commune, sector))}
+                      onMouseEnter={() => setTooltip(buildTooltip(commune, sector, nationalRatio))}
                     />
                     {desert && (
                       <rect x={x} y={y} width={w} height={h} rx={4} fill="url(#desert-hatch)" className="pointer-events-none" />
                     )}
-                    <text x={x + w / 2} y={y + h / 2} textAnchor="middle" className="pointer-events-none fill-white text-[9px] font-medium">
-                      {commune.name.length > 14 ? commune.name.slice(0, 12) + '…' : commune.name}
+                    {commune.zoneDifficile && (
+                      <g className="pointer-events-none">
+                        <rect
+                          x={x + 2}
+                          y={y + 2}
+                          width={w - 4}
+                          height={h - 4}
+                          rx={3}
+                          fill="none"
+                          stroke={ZONE_DIFFICILE_COLOR}
+                          strokeWidth={2.5}
+                          strokeDasharray="5 3"
+                        />
+                        <circle cx={x + w - 10} cy={y + 10} r={6} fill={ZONE_DIFFICILE_COLOR} />
+                        <text x={x + w - 10} y={y + 13} textAnchor="middle" className="fill-white text-[9px] font-bold">!</text>
+                        <title>Zone difficile d&apos;accès{commune.motifDifficulte ? ` — ${commune.motifDifficulte}` : ''}</title>
+                      </g>
+                    )}
+                    <text x={x + w / 2} y={y + h / 2} textAnchor="middle" className="pointer-events-none fill-institutional-black text-[9px] font-medium">
+                      {commune.name.length > 18 ? commune.name.slice(0, 16) + '…' : commune.name}
                     </text>
+                    {commune.population <= 0 && (
+                      <text x={x + w / 2} y={y + h / 2 + 12} textAnchor="middle" className="pointer-events-none fill-dark-text/60 text-[7px]">
+                        population non renseignée
+                      </text>
+                    )}
                   </g>
                 )
               })}
@@ -380,18 +416,37 @@ export function ChoroplethMap({
 
           {/* Légende */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-4 text-xs text-dark-text/60">
-            <span>Densité faible</span>
+            <span>{densityIsRatio ? 'Densité faible' : 'Effectif faible'}</span>
             <div className="flex h-3 w-32 overflow-hidden rounded">
               {[0.2, 0.4, 0.6, 0.8, 1].map((t) => (
                 <div key={t} className="flex-1" style={{ background: getChoroplethFill(t * maxDensity, maxDensity) }} />
               ))}
             </div>
-            <span>Densité élevée</span>
+            <span>{densityIsRatio ? 'Densité élevée (pour 10 000 hab.)' : 'Effectif élevé'}</span>
             <span className="flex items-center gap-1">
               <span className="inline-block h-3 w-6 bg-[repeating-linear-gradient(45deg,#E8112D,#E8112D_2px,transparent_2px,transparent_4px)]" />
-              Désert médical (&lt; seuil OMS)
+              Désert médical (&lt; {MEDICAL_DESERT_THRESHOLD} médecin / 10 000 hab.)
             </span>
+            {viewLevel === 'department' && (
+              <span className="flex items-center gap-1">
+                <span
+                  className="inline-block h-3 w-6 rounded-sm border-2 border-dashed"
+                  style={{ borderColor: ZONE_DIFFICILE_COLOR }}
+                />
+                Zone difficile d&apos;accès
+              </span>
+            )}
           </div>
+          {viewLevel === 'department' && !densityIsRatio && (selectedDept?.communes?.length ?? 0) > 0 && (
+            <p className="mt-2 text-center text-[11px] text-dark-text/50">
+              Population des zones sanitaires non renseignée : couleurs selon les effectifs, sans ratio ni désert médical.
+            </p>
+          )}
+          {viewLevel === 'department' && zonesDifficilesCount > 0 && (
+            <p className="mt-2 text-center text-xs font-medium" style={{ color: ZONE_DIFFICILE_COLOR }}>
+              {zonesDifficilesCount} zone(s) sanitaire(s) difficile(s) d&apos;accès dans ce département
+            </p>
+          )}
         </div>
 
         {/* Infobulle / panneau */}
@@ -426,7 +481,13 @@ export function ChoroplethMap({
                 </div>
                 <div className="flex justify-between border-b border-[#e8ecf0] pb-2">
                   <dt>Ratio médecins / 10 000 hab.</dt>
-                  <dd className="font-semibold">{tooltip.ratio}</dd>
+                  <dd className="font-semibold">
+                    {tooltip.ratio === null ? (
+                      <span className="font-normal text-dark-text/50">Population non renseignée</span>
+                    ) : (
+                      tooltip.ratio.toLocaleString('fr-FR')
+                    )}
+                  </dd>
                 </div>
                 {tooltip.rank && (
                   <div className="flex justify-between border-b border-[#e8ecf0] pb-2">
@@ -434,16 +495,30 @@ export function ChoroplethMap({
                     <dd className="font-semibold">{tooltip.rank} / 12</dd>
                   </div>
                 )}
-                <div className="flex justify-between">
-                  <dt>Vs moyenne nationale</dt>
-                  <dd className={`font-semibold ${tooltip.vsNational.startsWith('+') ? 'text-health-green' : 'text-red-600'}`}>
-                    {tooltip.vsNational}
-                  </dd>
-                </div>
+                {tooltip.vsNational && (
+                  <div className="flex justify-between">
+                    <dt>Écart</dt>
+                    <dd className={`font-semibold ${tooltip.vsNational.startsWith('+') ? 'text-health-green' : 'text-red-600'}`}>
+                      {tooltip.vsNational}
+                    </dd>
+                  </div>
+                )}
               </dl>
+              {tooltip.zoneDifficile && (
+                <p
+                  className="mt-4 flex items-start gap-2 rounded px-3 py-2 text-xs font-medium"
+                  style={{ background: '#FFF7ED', color: '#9A3412' }}
+                >
+                  <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Zone difficile d&apos;accès
+                    {tooltip.motifDifficulte && <span className="block font-normal">{tooltip.motifDifficulte}</span>}
+                  </span>
+                </p>
+              )}
               {tooltip.isDesert && (
                 <p className="mt-4 flex items-center gap-2 rounded bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
-                  <Info className="h-4 w-4" /> Zone sous le seuil OMS (désert médical)
+                  <Info className="h-4 w-4" /> Sous le seuil de {MEDICAL_DESERT_THRESHOLD} médecin pour 10 000 hab. (désert médical)
                 </p>
               )}
             </div>

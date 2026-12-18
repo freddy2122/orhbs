@@ -28,7 +28,13 @@ from api.services.stats import (
     structure_stats,
     zone_stats,
 )
-from api.views_stats import serialize_campagne, serialize_national_payload, serialize_totals
+from api.views_stats import (
+    serialize_campagne,
+    serialize_departement_row,
+    serialize_national_payload,
+    serialize_structure_row,
+    serialize_zone_row,
+)
 
 
 class PublicAPIView(APIView):
@@ -55,25 +61,7 @@ class PublicDepartementStatsView(PublicAPIView):
 
     def get(self, request):
         campagne = get_active_campagne()
-        rows = departement_stats(campagne)
-        data = []
-        for row in rows:
-            dept = row["departement"]
-            data.append(
-                {
-                    "departement": {
-                        "code": dept.code,
-                        "nom": dept.nom,
-                        "population": dept.population,
-                    },
-                    "rang": row["rang"],
-                    "totals": serialize_totals(row["totals"]),
-                    "ratio_medecins": row["ratio_medecins"],
-                    "structures_total": row["structures_total"],
-                    "structures_declarantes": row["structures_declarantes"],
-                    "taux_reponse": row["taux_reponse"],
-                }
-            )
+        data = [serialize_departement_row(row) for row in departement_stats(campagne)]
         return Response({"campagne": serialize_campagne(campagne), "departements": data})
 
 
@@ -82,24 +70,7 @@ class PublicZoneStatsView(PublicAPIView):
     def get(self, request):
         campagne = get_active_campagne()
         departement_code = request.query_params.get("departement")
-        rows = zone_stats(campagne, departement_code)
-        data = []
-        for row in rows:
-            zone = row["zone"]
-            data.append(
-                {
-                    "zone": {"code": zone.code, "nom": zone.nom},
-                    "departement": {
-                        "code": row["departement"].code,
-                        "nom": row["departement"].nom,
-                    },
-                    "totals": serialize_totals(row["totals"]),
-                    "ratio_medecins": row["ratio_medecins"],
-                    "structures_total": row["structures_total"],
-                    "structures_declarantes": row["structures_declarantes"],
-                    "taux_reponse": row["taux_reponse"],
-                }
-            )
+        data = [serialize_zone_row(row) for row in zone_stats(campagne, departement_code)]
         return Response({"campagne": serialize_campagne(campagne), "zones": data})
 
 
@@ -111,31 +82,7 @@ class PublicStructureStatsView(PublicAPIView):
         zone_code = request.query_params.get("zone")
         type_structure = request.query_params.get("type")
         rows = structure_stats(campagne, departement_code, zone_code, type_structure)
-        data = []
-        for row in rows:
-            structure = row["structure"]
-            zone = row["zone"]
-            data.append(
-                {
-                    "structure": {
-                        "code": structure.code,
-                        "nom": structure.nom,
-                        "type_structure": structure.type_structure,
-                        "type_structure_label": structure.get_type_structure_display(),
-                    },
-                    "departement": {
-                        "code": row["departement"].code,
-                        "nom": row["departement"].nom,
-                    },
-                    "zone": {"code": zone.code, "nom": zone.nom} if zone else None,
-                    "effectif_total": row["effectif_total"],
-                    "medecins": row["medecins"],
-                    "infirmiers": row["infirmiers"],
-                    "sages_femmes": row["sages_femmes"],
-                    "dont_femmes": row["dont_femmes"],
-                    "date_validation": row["date_validation"],
-                }
-            )
+        data = [serialize_structure_row(row) for row in rows]
         return Response({"campagne": serialize_campagne(campagne), "structures": data})
 
 
