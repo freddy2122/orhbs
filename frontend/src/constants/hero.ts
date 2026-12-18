@@ -32,7 +32,8 @@ export const HERO_SLIDES: HeroSlide[] = [
     description:
       "L'ORHS accompagne les acteurs du secteur de la santé à travers la production d'informations, d'études et d'analyses sur les ressources humaines en santé.",
     image: '/images/hero/slide-2.jpg',
-    imageAlt: 'Médecin africain analysant des données de santé',
+    imageAlt:
+      "Équipe pluridisciplinaire de santé béninoise présentant des indicateurs sur tablette, écrans de données en arrière-plan",
     buttons: [
       { label: 'En savoir plus', href: '/a-propos', variant: 'primary' },
     ],
