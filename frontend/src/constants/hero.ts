@@ -19,7 +19,8 @@ export const HERO_SLIDES: HeroSlide[] = [
     description:
       "Une plateforme nationale dédiée à l'observation, l'analyse et la valorisation des ressources humaines en santé au Bénin.",
     image: '/images/hero/slide-1.jpg',
-    imageAlt: 'Médecin africain documentant un dossier professionnel',
+    imageAlt:
+      "Équipe de professionnels de santé béninois réunis autour d'un tableau de bord affichant la carte sanitaire et les indicateurs RHS",
     buttons: [
       { label: "Découvrir l'ORHS", href: '/a-propos', variant: 'primary' },
       { label: 'Nos missions', href: '/a-propos#missions', variant: 'outline' },
